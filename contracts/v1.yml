@@ -1,0 +1,63 @@
+# Public interface for v1.0.0. Omitted inputs, outputs and secrets are empty.
+version: v1.0.0
+actions:
+  validate-version:
+    inputs:
+      version: {type: string, required: true}
+    outputs: [version]
+  verify-checksums:
+    inputs:
+      directory: {type: string, required: true}
+      files: {type: string, required: true}
+  install-trivy: {}
+workflows:
+  workflow-policy:
+    permissions: {contents: read}
+  dependency-audit:
+    permissions: {contents: read}
+    inputs:
+      directory: {type: string, default: '.'}
+      report-name: {type: string, default: npm-audit}
+  codeql:
+    permissions: {contents: read, actions: read, security-events: write}
+    inputs:
+      language: {type: string, required: true}
+  image-scan:
+    permissions: {contents: read}
+    inputs:
+      artifact: {type: string, required: true}
+      sha256: {type: string, required: true}
+  ci-node:
+    permissions: {contents: read}
+    inputs:
+      directory: {type: string, default: '.'}
+      node-version: {type: string, default: '24'}
+      test-script: {type: string, default: 'test'}
+  ci-dotnet:
+    permissions: {contents: read}
+    inputs:
+      solution: {type: string, required: true}
+      tests: {type: string, required: true}
+  ci-java:
+    permissions: {contents: read}
+    inputs:
+      pom: {type: string, default: 'pom.xml'}
+  delivery-container:
+    permissions: {contents: read}
+    inputs:
+      context: {type: string, required: true}
+      dockerfile: {type: string, required: true}
+      service: {type: string, required: true}
+      arch: {type: string, default: 'amd64'}
+    outputs: [artifact, sha256]
+  delivery-serverless:
+    permissions: {contents: read}
+    inputs:
+      template: {type: string, default: 'template.yaml'}
+    outputs: [artifact, sha256]
+  release:
+    permissions: {contents: read}
+    inputs:
+      repository: {type: string, required: true}
+      policy: {type: string, default: 'tip'}
+    outputs: [revision, version]

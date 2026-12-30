@@ -1,0 +1,48 @@
+name: release
+on:
+  workflow_call:
+    inputs:
+      repository: {type: string, required: true}
+      policy: {type: string, default: 'tip'}
+    outputs:
+      version:
+        value: ${{ jobs.check.outputs.version }}
+      revision:
+        value: ${{ jobs.check.outputs.revision }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event.repository.visibility == 'public' && github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.verify.outputs.version }}
+      revision: ${{ steps.verify.outputs.revision }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: verify
+        env:
+          EXPECTED: ${{ inputs.repository }}
+          POLICY: ${{ inputs.policy }}
+          CREATED: ${{ github.event.created }}
+          DELETED: ${{ github.event.deleted }}
+          FORCED: ${{ github.event.forced }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "$EXPECTED" && "$CREATED:$DELETED:$FORCED" == true:false:false ]] || exit 1
+          [[ "$GITHUB_REF" =~ ^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || exit 1
+          [[ "$(git rev-parse "$GITHUB_REF^{commit}")" == "$GITHUB_SHA" ]] || exit 1
+          case "$POLICY" in
+            tip) test "$(git rev-parse refs/remotes/origin/main)" = "$GITHUB_SHA" ;;
+            ancestry) git merge-base --is-ancestor HEAD refs/remotes/origin/main ;;
+            *) exit 1 ;;
+          esac
+          echo "version=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          echo "revision=$GITHUB_SHA" >> "$GITHUB_OUTPUT"

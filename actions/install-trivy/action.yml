@@ -1,0 +1,7 @@
+name: Install Trivy
+description: Install the pinned Trivy CLI on Linux X64 or ARM64 after SHA-256 verification.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: bash "$GITHUB_ACTION_PATH/install.sh"

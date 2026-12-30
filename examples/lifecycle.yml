@@ -1,0 +1,54 @@
+# Merge selected jobs into the public application's own pipeline.
+name: Application lifecycle
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  frontend:
+    if: github.event.repository.visibility == 'public'
+    uses: florinpricopie/engineering-standards/.github/workflows/ci-node.yml@REVIEWED_SHA
+    with:
+      directory: frontend
+      node-version: '22'
+      test-script: test:integration
+  backend:
+    if: github.event.repository.visibility == 'public'
+    uses: florinpricopie/engineering-standards/.github/workflows/ci-dotnet.yml@REVIEWED_SHA
+    with:
+      solution: backend/ServiceDesk.sln
+      tests: backend/Tests/ServiceDesk.UnitTests
+  summary:
+    name: CI summary
+    needs: [frontend, backend]
+    if: always() && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - env:
+          FRONTEND: ${{ needs.frontend.result }}
+          BACKEND: ${{ needs.backend.result }}
+        run: test "$FRONTEND:$BACKEND" = success:success
+  delivery:
+    needs: summary
+    if: github.event.repository.visibility == 'public' && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.summary.result == 'success'
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    uses: florinpricopie/engineering-standards/.github/workflows/delivery-container.yml@REVIEWED_SHA
+    with:
+      service: frontend
+      context: .
+      dockerfile: frontend/Dockerfile.release
+      arch: ${{ matrix.arch }}
+  eligibility:
+    needs: summary
+    if: github.event.repository.visibility == 'public' && github.event_name == 'push' && github.ref_type == 'tag' && needs.summary.result == 'success'
+    uses: florinpricopie/engineering-standards/.github/workflows/release.yml@REVIEWED_SHA
+    with:
+      repository: florinpricopie/servicedesk
+      policy: tip

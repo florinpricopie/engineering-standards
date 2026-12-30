@@ -1,0 +1,9 @@
+# actionlint 1.7.12 predates the GitHub.com job.workflow_* properties.
+# Tests check both checkout expressions in these two files.
+paths:
+  .github/workflows/image-scan.yml:
+    ignore:
+      - '^property "workflow_(repository|sha)" is not defined in object type'
+  .github/workflows/workflow-policy.yml:
+    ignore:
+      - '^property "workflow_(repository|sha)" is not defined in object type'

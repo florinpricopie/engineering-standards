@@ -1,0 +1,29 @@
+name: Serverless candidate
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  api:
+    if: github.event.repository.visibility == 'public'
+    uses: florinpricopie/engineering-standards/.github/workflows/ci-java.yml@REVIEWED_SHA
+    with:
+      pom: apps/api/pom.xml
+  summary:
+    name: CI summary
+    needs: api
+    if: always() && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - env:
+          RESULT: ${{ needs.api.result }}
+        run: test "$RESULT" = success
+  delivery:
+    needs: summary
+    if: github.event.repository.visibility == 'public' && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.summary.result == 'success'
+    uses: florinpricopie/engineering-standards/.github/workflows/delivery-serverless.yml@REVIEWED_SHA
+    with:
+      template: template.yaml

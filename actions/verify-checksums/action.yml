@@ -1,0 +1,17 @@
+name: Verify release checksums
+description: Check a SHA256SUMS manifest against an explicit list of expected files.
+inputs:
+  directory:
+    description: Directory containing SHA256SUMS and release files
+    required: true
+  files:
+    description: Expected filenames, one per line
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        DIRECTORY: ${{ inputs.directory }}
+        FILES: ${{ inputs.files }}
+      run: python3 -I "$GITHUB_ACTION_PATH/verify.py"

@@ -1,0 +1,36 @@
+name: ci-node
+on:
+  workflow_call:
+    inputs:
+      directory: {type: string, default: '.'}
+      node-version: {type: string, default: '24'}
+      test-script: {type: string, default: 'test'}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event.repository.visibility == 'public' && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: ${{ inputs.node-version }}
+          package-manager-cache: false
+      - name: Install, build and test
+        env:
+          DIRECTORY: ${{ inputs.directory }}
+          TEST_SCRIPT: ${{ inputs.test-script }}
+        run: |
+          set -euo pipefail
+          [[ "$TEST_SCRIPT" =~ ^[a-zA-Z0-9][a-zA-Z0-9:_-]*$ ]] || exit 1
+          cd -- "$DIRECTORY"
+          [[ "$(pwd -P)/" == "$GITHUB_WORKSPACE/"* && -f package-lock.json ]] || exit 1
+          npm ci
+          npm run build
+          npm run "$TEST_SCRIPT"

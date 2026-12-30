@@ -1,0 +1,57 @@
+name: delivery-serverless
+on:
+  workflow_call:
+    inputs:
+      template: {type: string, default: 'template.yaml'}
+    outputs:
+      sha256:
+        value: ${{ jobs.check.outputs.sha256 }}
+      artifact:
+        value: ${{ jobs.check.outputs.artifact }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event.repository.visibility == 'public' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
+      artifact: ${{ steps.package.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: aws-actions/setup-sam@341eee193f458fa5aae5d52c94b0c5cf3a1c5a52
+        with:
+          version: "1.175.0"
+          use-installer: true
+      - id: package
+        env:
+          TEMPLATE: ${{ inputs.template }}
+          SAM_CLI_TELEMETRY: '0'
+        run: |
+          set -euo pipefail
+          test -f "$TEMPLATE"
+          sam validate --lint --region us-east-1 --template-file "./$TEMPLATE"
+          sam build --template-file "./$TEMPLATE" --build-dir "$RUNNER_TEMP/build"
+          test -s "$RUNNER_TEMP/build/template.yaml"
+          mkdir "$RUNNER_TEMP/delivery"
+          archive="$RUNNER_TEMP/delivery/sam.tar.gz"
+          tar -czf "$archive" -C "$RUNNER_TEMP/build" .
+          echo "artifact=sam-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          digest=$(sha256sum "$archive" | cut -d' ' -f1)
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.package.outputs.artifact }}
+          path: ${{ runner.temp }}/delivery/
+          if-no-files-found: error
+          retention-days: 7

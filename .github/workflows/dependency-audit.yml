@@ -1,0 +1,52 @@
+name: npm dependency audit
+on:
+  workflow_call:
+    inputs:
+      directory:
+        type: string
+        default: '.'
+      report-name:
+        type: string
+        default: npm-audit
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Audit production and development dependencies
+        env:
+          DIRECTORY: ${{ inputs.directory }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=$(pwd -P)
+          cd -- "${DIRECTORY:?}"
+          [[ "$(pwd -P)/" == "$root/"* && -f package-lock.json ]]
+          report="$RUNNER_TEMP/npm-audit.json"
+          npm audit --ignore-scripts --include=dev --audit-level=moderate --json > "$report"
+          jq -e '
+            .error == null and .auditReportVersion == 2 and (.vulnerabilities | type == "object") and
+            (.metadata.vulnerabilities |
+              .moderate == 0 and .high == 0 and .critical == 0 and
+              all(.low, .info; type == "number" and . >= 0 and . == floor) and
+              .total == (.low + .info))
+          ' "$report"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ inputs.report-name }}
+          path: ${{ runner.temp }}/npm-audit.json
+          retention-days: 7
+          if-no-files-found: error

@@ -1,0 +1,25 @@
+# Inert example for a public Node.js repository with a root package-lock.json.
+name: Node checks
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  policy:
+    if: github.event.repository.visibility == 'public'
+    uses: florinpricopie/engineering-standards/.github/workflows/workflow-policy.yml@REVIEWED_SHA
+  audit:
+    if: github.event.repository.visibility == 'public'
+    uses: florinpricopie/engineering-standards/.github/workflows/dependency-audit.yml@REVIEWED_SHA
+    with:
+      directory: '.'
+      report-name: npm-root
+  analysis:
+    if: github.event.repository.visibility == 'public'
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: florinpricopie/engineering-standards/.github/workflows/codeql.yml@REVIEWED_SHA
+    with:
+      language: javascript-typescript
